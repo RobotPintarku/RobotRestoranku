@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Restoran Pintar - MQTT Cloud (5 Meja)</title>
+  <!-- Library MQTT.js untuk komunikasi lintas jaringan internet (4G/Wi-Fi berbeda) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --page: #e5e7eb;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --blue: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --hero: #e0efff;
+      --line: #d1d5db;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --page: #0b1220;
+        --bg: #111827;
+        --card: #1f2937;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --hero: #1e3a5f;
+        --line: #374151;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .wrap {
+      display: flex;
+      justify-content: center;
+      padding: 16px 10px;
+    }
+    .phone {
+      width: 380px;
+      max-width: 100%;
+      height: 760px;
+      max-height: calc(100vh - 32px);
+      min-height: 600px;
+      border: 10px solid #111827;
+      border-radius: 40px;
+      background: var(--bg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.35);
+    }
+    .bar {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .hero {
+      background: var(--hero);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      flex: none;
+    }
+    .hero .ic { font-size: 38px; }
+    .hero h2 { margin: 0; font-size: 18px; line-height: 1.25; }
+    .steps {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px 4px;
+      flex: none;
+    }
+    .st {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      background: var(--card);
+    }
+    .st.done { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .st.now { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); }
+    .ln { height: 2px; background: var(--line); flex: 1; }
+    .ln.done { background: var(--blue); }
+    .stinfo {
+      padding: 2px 16px 8px;
+      font-size: 12px;
+      color: var(--muted);
+      flex: none;
+      line-height: 1.4;
+    }
+    .stinfo b {
+      color: var(--blue);
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .body {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .body h3 { margin: 2px 0; font-size: 17px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid .pill:last-child {
+      grid-column: span 2;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 0;
+      color: #fff;
+      font-weight: 700;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    .pill {
+      background: var(--blue);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 15px;
+      text-align: center;
+    }
+    .pill:disabled {
+      background: #9ca3af;
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .btn {
+      width: 100%;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 15px;
+      background: var(--blue);
+    }
+    .btn.g { background: var(--green); }
+    .btn.x { background: #9ca3af; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .chk { color: var(--green); font-size: 22px; }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .menu {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .menu:last-of-type { border-bottom: none; }
+    .qty { display: flex; gap: 10px; align-items: center; }
+    .qty button {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--blue);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr {
+      width: 180px;
+      height: 180px;
+      margin: 4px auto;
+      background: #fff;
+      color: #111;
+      border: 2px dashed #9ca3af;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px;
+      gap: 6px;
+    }
+    .total { font-size: 19px; font-weight: 800; text-align: center; padding-top: 4px; }
+    .tag {
+      display: inline-block;
+      color: #fff;
+      font-weight: 700;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      align-self: flex-start;
+    }
+    .red { background: #ef4444; }
+    .amber { background: #d97706; }
+    .grn { background: #16a34a; }
+    .robot { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+    .robot .ic { font-size: 36px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    .role {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+      background: var(--card);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      width: 100%;
+    }
+    .role .ic { font-size: 38px; }
+    .role b { font-size: 17px; display: block; }
+    .role span { color: var(--muted); font-size: 13px; font-weight: 400; }
+    .lock-btn {
+      background: rgba(107, 114, 128, 0.15);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .log {
+      max-width: 380px;
+      margin: 0 auto;
+      padding: 0 12px 24px;
+    }
+    .log h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .log div {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font: 11px ui-monospace, Menlo, monospace;
+      max-height: 120px;
+      overflow-y: auto;
+      line-height: 1.6;
+      border: 1px solid var(--line);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="phone">
+      <div class="bar" id="bar">Restoran Pintar</div>
+      <div class="scroll" id="scroll"></div>
+    </div>
+  </div>
+  <div class="log">
+    <h4>
+      <span>MQTT Cloud (Lintas Jaringan)</span>
+      <span id="mqttBadge" style="color: var(--amber)">Menghubungkan…</span>
+    </h4>
+    <div id="log">Menunggu koneksi ke MQTT Cloud…</div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI MQTT CLOUD (HARUS SAMA DENGAN KODE ESP32)
+    // =========================================================================
+    const MQTT_BROKER_WSS = 'wss://broker.emqx.io:8084/mqtt';
+    const TOPIC_CMD       = 'restoran_poco_f5_2026/robot/cmd';
+    const TOPIC_EVENT     = 'restoran_poco_f5_2026/robot/event';
+    const TOPIC_PING      = 'restoran_poco_f5_2026/robot/ping';
+    const TOPIC_STATE     = 'restoran_poco_f5_2026/state';
+    const TOTAL_TABLES    = 5; // Mendukung Meja 1 sampai Meja 5
+
+    // =========================================================================
+    // 2. DATA MENU & PANDUAN LANGKAH
+    // =========================================================================
+    const MENU = [
+      { id: 1, nama: 'Nasi Goreng', harga: 25000 },
+      { id: 2, nama: 'Mie Goreng',  harga: 23000 },
+      { id: 3, nama: 'Ayam Bakar',  harga: 30000 },
+      { id: 4, nama: 'Es Teh',      harga: 8000  },
+      { id: 5, nama: 'Es Jeruk',    harga: 10000 }
+    ];
+
+    const VIS_STEPS = [
+      ['Pilih Meja & Menu', 'Pilih Meja 1–5 dan tentukan pesanan Anda.'],
+      ['Bayar QRIS', 'Selesaikan pembayaran QRIS di awal pemesanan.'],
+      ['Antrean Dapur', 'Pesanan masuk dapur & sedang disiapkan.'],
+      ['Robot Mengantar', 'Robot dalam rute pengantaran menuju meja Anda.'],
+      ['Ambil Makanan', 'Ambil pesanan di robot, lalu tekan konfirmasi.']
+    ];
+
+    const KIT_STEPS = [
+      ['Pesanan Masuk', 'Pesanan lunas dari Meja 1–5 masuk ke antrean dapur.'],
+      ['Kirim Robot', 'Muat semua pesanan, lalu kirim robot sekali jalan.'],
+      ['Mengantar Beruntun', 'Robot mengantar ke tiap meja tanpa kembali ke dapur dulu.'],
+      ['Robot Pulang', 'Otomatis pulang ke dapur setelah SEMUA meja selesai.']
+    ];
+
+    const rp = n => 'Rp ' + n.toLocaleString('id-ID');
+
+    // =========================================================================
+    // 3. STATE GLOBAL BERSAMA (TERSINKRONISASI VIA MQTT CLOUD RETAINED MESSAGE)
+    // =========================================================================
+    let S = {}; // Key: nomor meja (1..5)
+    let R = { status: 'standby', table: null, route: [] };
+    let table = null;
+    let cart = {};
+    let lockedRole = null;
+    let mqttClient = null;
+    let mqttConnected = false;
+    let esp32Online = false;
+    let lastEsp32Seen = 0;
+    let deliverRetryTimer = null;
+    // ID unik per perangkat/tab browser untuk mengunci meja yang sedang dipesan
+    const DEVICE_ID = (() => {
+      try {
+        let id = sessionStorage.getItem('smart_resto_device_id');
+        if (!id) {
+          id = 'dev-' + Math.random().toString(36).substring(2, 10);
+          sessionStorage.setItem('smart_resto_device_id', id);
+        }
+        return id;
+      } catch (e) {
+        return 'dev-' + Math.random().toString(36).substring(2, 10);
+      }
+    })();
+
+    try {
+      const pRole = new URLSearchParams(window.location.search).get('role');
+      const sRole = sessionStorage.getItem('smart_resto_role');
+      if (pRole === 'pengunjung' || sRole === 'vis') lockedRole = 'vis';
+      if (pRole === 'dapur' || sRole === 'kit') lockedRole = 'kit';
+      const savedTable = parseInt(sessionStorage.getItem('smart_resto_table'), 10);
+      if (savedTable >= 1 && savedTable <= TOTAL_TABLES) table = savedTable;
+    } catch (e) {}
+
+    const log = t => {
+      const l = document.getElementById('log');
+      if (l.textContent === 'Menunggu koneksi ke MQTT Cloud…') l.innerHTML = '';
+      l.innerHTML += `${new Date().toLocaleTimeString('id-ID')} ${t}<br>`;
+      l.scrollTop = 1e9;
+    };
+
+    // Simpan state ke MQTT Cloud (retain: true) agar semua device di internet langsung sinkron
+    function broadcastState() {
+      const payload = JSON.stringify({ S, R });
+      localStorage.setItem('smart_resto_cloud_state', payload);
+      if (mqttClient && mqttConnected) {
+        mqttClient.publish(TOPIC_STATE, payload, { retain: true, qos: 0 });
+      }
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = localStorage.getItem('smart_resto_cloud_state');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.S) S = parsed.S;
+          if (parsed.R) R = parsed.R;
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. KONEKSI MQTT OVER WEBSOCKET (BEBAS BEDA JARINGAN WI-FI / 4G)
+    // =========================================================================
+    function connectMQTT() {
+      const badge = document.getElementById('mqttBadge');
+      if (typeof mqtt === 'undefined') {
+        if (badge) { badge.textContent = 'Offline (Lokal)'; badge.style.color = 'var(--amber)'; }
+        log('Library MQTT gagal dimuat, berjalan di mode lokal.');
+        return;
+      }
+
+      const clientId = 'WebResto-' + Math.random().toString(16).substring(2, 10);
+
+      try {
+        mqttClient = mqtt.connect(MQTT_BROKER_WSS, {
+          clientId, clean: true, connectTimeout: 5000, reconnectPeriod: 2000
+        });
+      } catch (e) {
+        if (badge) { badge.textContent = 'Offline (Lokal)'; badge.style.color = 'var(--amber)'; }
+        return;
+      }
+
+      mqttClient.on('connect', () => {
+        mqttConnected = true;
+        if (badge) { badge.textContent = 'Cloud Online'; badge.style.color = 'var(--green)'; }
+        log('MQTT Cloud: terhubung ke broker.emqx.io');
+        mqttClient.subscribe([TOPIC_STATE, TOPIC_EVENT, TOPIC_PING]);
+        draw();
+      });
+
+      mqttClient.on('message', (topic, message) => {
+        try {
+          if (topic === TOPIC_PING) {
+            const wasOffline = !esp32Online;
+            esp32Online = true;
+            lastEsp32Seen = Date.now();
+            if (wasOffline) {
+              log('ESP32 Robot: Terdeteksi Online & Siap Melayani');
+              draw();
+            }
+            return;
+          }
+
+          const msg = JSON.parse(message.toString());
+          if (topic === TOPIC_STATE && msg.S && msg.R) {
+            S = msg.S; R = msg.R;
+            localStorage.setItem('smart_resto_cloud_state', JSON.stringify({ S, R }));
+            draw();
+          } else if (topic === TOPIC_EVENT) {
+            esp32Online = true;
+            lastEsp32Seen = Date.now();
+            if (msg.event === 'started') {
+              if (deliverRetryTimer) { clearInterval(deliverRetryTimer); deliverRetryTimer = null; }
+              log(`ESP32 → Cloud: Konfirmasi berangkat ke Meja ${msg.table || R.table}`);
+              draw();
+            } else if (msg.event === 'arrived' && msg.table) {
+              if (deliverRetryTimer) { clearInterval(deliverRetryTimer); deliverRetryTimer = null; }
+              if (S[msg.table]) S[msg.table].state = 'tiba';
+              R.status = 'tiba'; R.table = msg.table;
+              log(`ESP32 (AprilTag ID ${msg.table}) → Cloud: Tiba di Meja ${msg.table}`);
+              broadcastState(); draw();
+            } else if (msg.event === 'next_table' && msg.table) {
+              if (S[msg.table]) S[msg.table].state = 'diantar';
+              R.status = 'mengantar'; R.table = msg.table;
+              log(`ESP32 → Cloud: Lanjut langsung ke Meja ${msg.table}`);
+              broadcastState(); draw();
+            } else if (msg.event === 'home') {
+              if (deliverRetryTimer) { clearInterval(deliverRetryTimer); deliverRetryTimer = null; }
+              R.status = 'standby'; R.table = null; R.route = [];
+              log('ESP32 (AprilTag ID 0) → Cloud: Robot tiba & standby di Dapur');
+              broadcastState(); draw();
+            }
+          }
+        } catch (err) {}
+      });
+
+      mqttClient.on('close', () => {
+        mqttConnected = false;
+        esp32Online = false;
+        if (badge) { badge.textContent = 'Menghubungkan ulang…'; badge.style.color = 'var(--amber)'; }
+        draw();
+      });
+    }
+
+    function sendCommandToESP32(obj) {
+      if (mqttClient && mqttConnected) {
+        mqttClient.publish(TOPIC_CMD, JSON.stringify(obj), { qos: 0 });
+        return true;
+      }
+      return false;
+    }
+
+    function resetRobotStatus() {
+      if (deliverRetryTimer) { clearInterval(deliverRetryTimer); deliverRetryTimer = null; }
+      R.status = 'standby';
+      R.table = null;
+      R.route = [];
+      broadcastState();
+      sendCommandToESP32({ cmd: 'RESET' });
+      log('dapur → Cloud MQTT: cmd=RESET (Sinkron ulang status Standby)');
+      draw();
+    }
+
+    // Membuka paksa kunci meja yang sedang terkunci/terisi (misal saat pengujian atau meja dikosongkan)
+    function bukaKunciMeja(noMeja) {
+      if (!S[noMeja]) return;
+      delete S[noMeja];
+      if (Array.isArray(R.route)) {
+        R.route = R.route.filter(t => t !== noMeja);
+      }
+      if (R.table === noMeja) {
+        R.table = R.route.length > 0 ? R.route[0] : null;
+        if (R.route.length === 0 && R.status !== 'standby') {
+          R.status = 'standby';
+        }
+      }
+      broadcastState();
+      log(`dapur: membuka kunci & mengosongkan Meja ${noMeja}`);
+      draw();
+    }
+
+    // =========================================================================
+    // 5. KONTROL PERAN & LOGIKA PESANAN (5 MEJA & MULTI-MEJA SEKALIGUS)
+    // =========================================================================
+    function lockRole(role) {
+      lockedRole = role;
+      try { sessionStorage.setItem('smart_resto_role', role); } catch (e) {}
+      draw();
+    }
+
+    function unlockRole() {
+      lockedRole = null;
+      table = null;
+      try {
+        sessionStorage.removeItem('smart_resto_role');
+        sessionStorage.removeItem('smart_resto_table');
+      } catch (e) {}
+      draw();
+    }
+
+    function robotTeks() {
+      const sisa = (R.route && R.route.length > 1) ? ` (Rute: Meja ${R.route.join(' → ')})` : '';
+      return {
+        standby: 'Standby di Dapur',
+        mengantar: `Mengantar ke Meja ${R.table}${sisa}`,
+        tiba: `Tiba di Meja ${R.table}${sisa}`,
+        kembali: 'Semua Selesai → Kembali ke Dapur'
+      }[R.status];
+    }
+
+    const antrean = () => Object.values(S).filter(s => s.state === 'dibayar').sort((a, b) => a.q - b.q);
+    const sesi = () => S[table];
+    const isEsp32Alive = () => mqttConnected && esp32Online && (Date.now() - lastEsp32Seen < 10000);
+    const visStepNow = () => {
+      const s = sesi();
+      return !s ? 1 : ({ memilih: 1, menunggu_bayar: 2, dibayar: 3, diantar: 4, tiba: 5 }[s.state] || 1);
+    };
+    const kitStepNow = () =>
+      R.status === 'kembali' ? 4 :
+      (R.status === 'mengantar' || R.status === 'tiba') ? 3 :
+      antrean().length > 0 ? 2 : 1;
+
+    function pilihMeja(t) {
+      // Cegah memilih meja jika ESP32 belum terhubung/aktif
+      if (!isEsp32Alive()) {
+        log(`pengunjung: gagal memilih Meja ${t} karena Robot ESP32 belum aktif`);
+        draw();
+        return;
+      }
+      // Cegah memilih meja jika sedang terkunci/dipakai oleh perangkat lain
+      if (S[t] && S[t].owner && S[t].owner !== DEVICE_ID) {
+        log(`pengunjung: Meja ${t} sedang digunakan perangkat lain`);
+        draw();
+        return;
+      }
+      table = t;
+      try { sessionStorage.setItem('smart_resto_table', String(t)); } catch (e) {}
+      cart = {};
+      if (!S[t]) {
+        S[t] = { table: t, owner: DEVICE_ID, state: 'memilih', q: Date.now(), items: [], total: 0 };
+      } else if (!S[t].owner) {
+        S[t].owner = DEVICE_ID;
+      }
+      broadcastState();
+      log(`pengunjung: mengunci & membuka Meja ${t}`);
+      draw();
+    }
+
+    function ubah(id, d) {
+      cart[id] = Math.max(0, (cart[id] || 0) + d);
+      draw();
+    }
+
+    function keBayar() {
+      const s = sesi();
+      s.items = MENU.filter(m => cart[m.id] > 0).map(m => ({ nama: m.nama, qty: cart[m.id], harga: m.harga }));
+      s.total = s.items.reduce((a, i) => a + i.harga * i.qty, 0);
+      s.state = 'menunggu_bayar';
+      broadcastState();
+      log(`pengunjung (Meja ${s.table}): tagihan QRIS ${rp(s.total)}`);
+      draw();
+    }
+
+    function lunas() {
+      const s = sesi();
+      s.state = 'dibayar';
+      s.q = Date.now();
+      broadcastState();
+      log(`pengunjung (Meja ${s.table}): pembayaran lunas → masuk antrean dapur`);
+      draw();
+    }
+
+    function batal() {
+      const t = table;
+      delete S[t];
+      table = null;
+      try { sessionStorage.removeItem('smart_resto_table'); } catch (e) {}
+      broadcastState();
+      log(`pengunjung (Meja ${t}): dibatalkan → meja kembali tersedia`);
+      draw();
+    }
+
+    // Dapur mengirim robot sekaligus untuk SEMUA meja yang sudah bayar (Meja 1..5)
+    function kirim() {
+      const q = antrean();
+      if (!q.length || R.status !== 'standby') return;
+
+      const routeTables = q.map(o => o.table);
+      q.forEach(o => { o.state = 'diantar'; });
+
+      R.status = 'mengantar';
+      R.table = routeTables[0];
+      R.route = [...routeTables];
+      broadcastState();
+
+      log(`dapur → Cloud MQTT: cmd=DELIVER tables=[${routeTables.join(', ')}]`);
+
+      const payload = { cmd: 'DELIVER', tables: routeTables };
+      const sent = sendCommandToESP32(payload);
+
+      if (deliverRetryTimer) clearInterval(deliverRetryTimer);
+      if (sent) {
+        // Kirim ulang tiap 1.5 detik sampai ESP32 membalas event 'started' (maks 5x)
+        let attempts = 0;
+        deliverRetryTimer = setInterval(() => {
+          attempts++;
+          if (R.status !== 'mengantar' || attempts >= 5) {
+            clearInterval(deliverRetryTimer);
+            deliverRetryTimer = null;
+            return;
+          }
+          sendCommandToESP32(payload);
+        }, 1500);
+      } else {
+        // Fallback simulasi jika broker sedang offline
+        setTimeout(() => {
+          if (S[R.table]) S[R.table].state = 'tiba';
+          R.status = 'tiba';
+          broadcastState();
+          draw();
+        }, 2500);
+      }
+      draw();
+    }
+
+    function diambil() {
+      const t = table;
+      delete S[t];
+      table = null;
+      try { sessionStorage.removeItem('smart_resto_table'); } catch (e) {}
+
+      if (R.route && R.route.length > 0 && R.route[0] === t) {
+        R.route.shift();
+      }
+
+      if (R.route && R.route.length > 0) {
+        const nextTbl = R.route[0];
+        R.status = 'mengantar';
+        R.table = nextTbl;
+        if (S[nextTbl]) S[nextTbl].state = 'diantar';
+        broadcastState();
+
+        log(`pengunjung (Meja ${t}): selesai → lanjut langsung ke Meja ${nextTbl}`);
+        const sent = sendCommandToESP32({ cmd: 'NEXT' });
+        if (!sent) {
+          setTimeout(() => {
+            if (S[nextTbl]) S[nextTbl].state = 'tiba';
+            R.status = 'tiba';
+            broadcastState();
+            draw();
+          }, 2500);
+        }
+      } else {
+        R.status = 'kembali';
+        R.table = null;
+        R.route = [];
+        broadcastState();
+
+        log(`pengunjung (Meja ${t}): semua selesai → cmd=HOME (kembali ke dapur)`);
+        const sent = sendCommandToESP32({ cmd: 'HOME' });
+        if (!sent) {
+          setTimeout(() => {
+            R.status = 'standby';
+            broadcastState();
+            draw();
+          }, 2500);
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 6. RENDER TAMPILAN UI (PENGUNJUNG & DAPUR)
+    // =========================================================================
+    function stepper(steps, n) {
+      let h = '<div class="steps">';
+      for (let i = 1; i <= steps.length; i++) {
+        h += `<div class="st ${i < n ? 'done' : i === n ? 'now' : ''}">${i < n ? '✓' : i}</div>`;
+        if (i < steps.length) h += `<div class="ln ${i < n ? 'done' : ''}"></div>`;
+      }
+      return h + `</div><div class="stinfo"><b>Langkah ${n} dari ${steps.length} · ${steps[n - 1][0]}</b>${steps[n - 1][1]}</div>`;
+    }
+
+    const hero = (ic, t) => `<div class="hero"><div class="ic">${ic}</div><h2>${t}</h2></div>`;
+
+    function visRobotTracker(s) {
+      let badgeCls = 'amber';
+      let statusTitle = 'Robot Standby di Dapur';
+      let statusDesc = 'Menunggu dapur memuat pesanan dan memberangkatkan robot.';
+
+      if (s.state === 'diantar') {
+        if (R.table === s.table) {
+          badgeCls = 'grn';
+          statusTitle = `🤖 Robot Berangkat Menuju Meja ${s.table}`;
+          statusDesc = 'Robot sedang dalam perjalanan langsung menuju meja Anda.';
+        } else {
+          badgeCls = 'amber';
+          statusTitle = `🤖 Robot Dalam Rute (Saat Ini di Meja ${R.table})`;
+          statusDesc = `Robot mengantar ke Meja ${R.table} terlebih dahulu, lalu langsung meluncur ke Meja ${s.table}.`;
+        }
+      } else if (s.state === 'tiba') {
+        badgeCls = 'grn';
+        statusTitle = `✅ Robot Telah Sampai di Meja ${s.table}!`;
+        statusDesc = 'Silakan ambil makanan Anda di baki robot.';
+      } else if (s.state === 'dibayar') {
+        if (R.status === 'mengantar' || R.status === 'tiba') {
+          statusTitle = `🤖 Robot Sedang Bertugas (Meja ${R.table})`;
+          statusDesc = 'Pesanan Anda sudah masuk dapur & akan diantar pada kloter berikutnya.';
+        } else if (R.status === 'kembali') {
+          statusTitle = '🤖 Robot Kembali ke Dapur';
+          statusDesc = 'Robot sedang pulang ke dapur untuk mengambil pesanan Anda.';
+        }
+      }
+
+      const ruteInfo = (R.route && R.route.length > 0)
+        ? `<div class="muted" style="font-size:12px;">Rute aktif robot: <b>Meja ${R.route.join(' → Meja ')}</b></div>`
+        : '';
+
+      return `<div class="card" style="border: 1.5px solid var(--blue);">
+        <div class="row" style="justify-content: space-between;">
+          <span>Status Pengantaran Robot</span>
+          <span class="tag ${badgeCls}" style="font-size:11px;">${s.state === 'tiba' ? 'SAMPAI' : s.state === 'diantar' ? 'BERANGKAT' : 'STANDBY'}</span>
+        </div>
+        <div style="font-weight:700; font-size:14px;">${statusTitle}</div>
+        <div class="muted">${statusDesc}</div>
+        ${ruteInfo}
+      </div>`;
+    }
+
+    function visBody() {
+      const robotReady = isEsp32Alive();
+
+      // Pertahankan posisi di halaman meja yang dipilih jika sesi meja masih aktif
+      if (!table) {
+        const activeOwn = Object.values(S).find(o => o.owner === DEVICE_ID);
+        if (activeOwn) table = activeOwn.table;
+      }
+
+      const s = sesi();
+
+      // Jika ESP32 belum menyala/terhubung dan pengunjung belum membayar pesanan, kunci seluruh pemesanan
+      if (!robotReady && (!s || s.state === 'memilih' || s.state === 'menunggu_bayar')) {
+        const disabledButtons = Array.from({ length: TOTAL_TABLES }, (_, i) => i + 1)
+          .map(n => `<button class="pill" disabled title="Menunggu robot ESP32 dinyalakan & terhubung">Meja ${n} • Belum Tersedia</button>`)
+          .join('');
+
+        return `<div class="card" style="border: 1.5px solid #ef4444;">
+            <div class="row" style="color:#ef4444;">⚠️ Layanan Belum Tersedia</div>
+            <div class="muted">${!mqttConnected ? 'Sedang menghubungkan ke server MQTT Cloud…' : 'Robot pengantar belum dinyalakan atau belum terhubung ke jaringan. Pemesanan otomatis dibuka setelah robot aktif.'}</div>
+          </div>
+          <h3>Pilih Nomor Meja Anda (1–5):</h3>
+          <div class="grid">${disabledButtons}</div>`;
+      }
+
+      if (!s) {
+        // Render tombol Meja 1 sampai Meja 5; kunci meja yang sudah dipakai orang lain
+        const tableButtons = Array.from({ length: TOTAL_TABLES }, (_, i) => i + 1).map(n => {
+          const order = S[n];
+          const lockedByOther = order && order.owner && order.owner !== DEVICE_ID;
+          const myActiveOrder = order && (!order.owner || order.owner === DEVICE_ID);
+
+          if (lockedByOther) {
+            return `<button class="pill" disabled title="Meja sedang dipesan perangkat lain">Meja ${n} • Terisi 🔒</button>`;
+          }
+          if (myActiveOrder) {
+            return `<button class="pill" style="background:#d97706" onclick="pilihMeja(${n})">Meja ${n} • Lanjutkan</button>`;
+          }
+          return `<button class="pill" onclick="pilihMeja(${n})">Meja ${n}</button>`;
+        }).join('');
+
+        return `<h3>Pilih Nomor Meja Anda (1–5):</h3><div class="grid">${tableButtons}</div>`;
+      }
+
+      const h = t => `<div class="row"><span class="chk">✔</span>Meja ${s.table} — ${t}</div>`;
+      if (s.state === 'memilih') {
+        const t = MENU.reduce((a, m) => a + m.harga * (cart[m.id] || 0), 0);
+        return `<h3>Pilih Menu (Meja ${s.table})</h3>
+          <div class="card">
+            ${MENU.map(m => `
+              <div class="menu">
+                <div><b>${m.nama}</b><div class="muted">${rp(m.harga)}</div></div>
+                <div class="qty">
+                  <button onclick="ubah(${m.id}, -1)">−</button>
+                  <b>${cart[m.id] || 0}</b>
+                  <button onclick="ubah(${m.id}, 1)">+</button>
+                </div>
+              </div>`).join('')}
+            <div class="total">Total: ${rp(t)}</div>
+            <button class="btn g" ${t ? '' : 'disabled'} onclick="keBayar()">Bayar dengan QRIS</button>
+            <button class="btn x" onclick="batal()">Ganti Meja</button>
+          </div>`;
+      }
+      if (s.state === 'menunggu_bayar') {
+        return `<div class="card">${h('Tagihan Pesanan')}
+          <div class="qr"><div style="font-size:32px">📱</div>QRIS RESTORAN</div>
+          <div class="total">${rp(s.total)}</div>
+          <button class="btn g" onclick="lunas()">Konfirmasi Sudah Bayar</button>
+          <button class="btn x" onclick="batal()">Batalkan Pesanan</button>
+        </div>`;
+      }
+      if (s.state === 'dibayar') {
+        return `${visRobotTracker(s)}
+          <div class="card">${h('Pesanan Diterima Dapur')}
+            <div class="muted">Anda tetap berada di halaman <b>Meja ${s.table}</b>. Status di atas otomatis berubah saat robot berangkat.</div>
+            ${s.items.map(i => `<div>• ${i.qty}× ${i.nama}</div>`).join('')}
+          </div>`;
+      }
+      if (s.state === 'diantar') {
+        return `${visRobotTracker(s)}
+          <div class="card">${h('Pesanan Dalam Perjalanan')}
+            <div class="muted">Harap tunggu di <b>Meja ${s.table}</b>, robot sedang menuju posisi Anda.</div>
+            ${s.items.map(i => `<div>• ${i.qty}× ${i.nama}</div>`).join('')}
+          </div>`;
+      }
+      if (s.state === 'tiba') {
+        return `${visRobotTracker(s)}
+          <div class="card">${h('Robot Tiba di Meja Anda!')}
+            <div class="muted">Silakan ambil pesanan <b>Meja ${s.table}</b> dari baki robot, lalu tekan tombol konfirmasi di bawah agar robot melanjutkan tugasnya.</div>
+            <button class="btn g" onclick="diambil()">Makanan Sudah Diambil</button>
+          </div>`;
+      }
+    }
+
+    function kitBody() {
+      const q = antrean();
+      const deliv = Object.values(S).filter(s => s.state === 'diantar' || s.state === 'tiba');
+      const aktifLain = Object.values(S).filter(s => s.state === 'memilih' || s.state === 'menunggu_bayar');
+      const list =
+        q.map(o => `<div class="card"><div class="row" style="justify-content:space-between"><span class="tag red">Meja ${o.table} — Siap Diantar</span><button class="lock-btn" onclick="bukaKunciMeja(${o.table})">🔓 Lepas Meja</button></div><div class="muted">${o.items.map(i => i.qty + '× ' + i.nama).join(', ')} · <b>${rp(o.total)}</b></div></div>`).join('') +
+        deliv.map(o => `<div class="card"><div class="row" style="justify-content:space-between"><span class="tag ${o.state === 'tiba' ? 'grn' : 'amber'}">Meja ${o.table} — ${o.state === 'tiba' ? 'Menunggu Diambil' : 'Dalam Rute Pengantaran'}</span><button class="lock-btn" onclick="bukaKunciMeja(${o.table})">🔓 Lepas Meja</button></div></div>`).join('') +
+        aktifLain.map(o => `<div class="card"><div class="row" style="justify-content:space-between"><span class="tag amber" style="background:#6b7280">Meja ${o.table} — Terkunci (${o.state === 'menunggu_bayar' ? 'Menunggu QRIS' : 'Memilih Menu'})</span><button class="lock-btn" onclick="bukaKunciMeja(${o.table})">🔓 Buka Kunci</button></div></div>`).join('');
+
+      const btnLabel = q.length > 1
+        ? `Kirim Robot Sekaligus (${q.map(o => 'Meja ' + o.table).join(' → ')})`
+        : 'Kirim Robot Pengantar';
+
+      return `<h3>Antrean Pengantaran (Meja 1–5):</h3>
+        ${list || '<div class="card muted">Belum ada pesanan masuk dari Meja 1–5.</div>'}
+        <div class="card robot">
+          <div class="ic">🤖</div>
+          <div style="flex:1">Status Robot:<br><b>${robotTeks()}</b>
+            <div class="muted"><span class="dot" style="background:${mqttConnected && esp32Online ? 'var(--green)' : '#ef4444'}"></span>${!mqttConnected ? 'Menghubungkan ke Cloud…' : esp32Online ? 'ESP32 Online & Terhubung' : 'Robot Offline (Belum Dinyalakan)'}</div>
+          </div>
+          ${R.status !== 'standby' ? `<button class="lock-btn" onclick="resetRobotStatus()">Reset</button>` : ''}
+        </div>
+        <button class="btn g" ${q.length && R.status === 'standby' && esp32Online ? '' : 'disabled'} onclick="kirim()">${btnLabel}</button>`;
+    }
+
+    function pilihPeran() {
+      return `${hero('🤖', 'Restoran Pintar<br>MQTT Cloud (5 Meja)')}
+        <div class="body">
+          <h3>Pilih Peran Perangkat Ini:</h3>
+          <button class="role" onclick="lockRole('vis')">
+            <span class="ic">🍽️</span>
+            <div><b>Pengunjung</b><span>Pesan dari Meja 1–5 (bisa pakai kuota seluler)</span></div>
+          </button>
+          <button class="role" onclick="lockRole('kit')">
+            <span class="ic">👨‍🍳</span>
+            <div><b>Dapur</b><span>Pantau antrean & kirim robot pengantar</span></div>
+          </button>
+          <div class="muted">Terhubung lewat MQTT Cloud sehingga HP Pengunjung dan Tablet Dapur tetap sinkron meski berbeda jaringan Wi-Fi.</div>
+        </div>`;
+    }
+
+    function draw() {
+      const sc = document.getElementById('scroll');
+      const bar = document.getElementById('bar');
+      const keep = sc.scrollTop;
+      if (!lockedRole) {
+        bar.innerHTML = '<span>Restoran Pintar</span>';
+        sc.innerHTML = pilihPeran();
+        return;
+      }
+      const isVis = lockedRole === 'vis';
+      bar.innerHTML = `<span>${isVis ? 'Panel Pengunjung' : 'Panel Dapur'}</span><button class="lock-btn" onclick="unlockRole()">Ganti Peran</button>`;
+      sc.innerHTML =
+        (isVis ? hero('🍽️', 'Selamat Datang<br>di Restoran Pintar') : hero('👨‍🍳', 'Kontrol Pengantaran<br>Dapur')) +
+        (isVis ? stepper(VIS_STEPS, visStepNow()) : stepper(KIT_STEPS, kitStepNow())) +
+        `<div class="body">${isVis ? visBody() : kitBody()}</div>`;
+      sc.scrollTop = keep;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalFallback();
+      draw();
+      connectMQTT();
+
+      // Pantau status aktif ESP32 (jika tidak ada ping > 12 detik, tandai ESP32 offline)
+      setInterval(() => {
+        if (esp32Online && Date.now() - lastEsp32Seen > 12000) {
+          esp32Online = false;
+          log('ESP32 Robot: Terputus / Offline (tidak ada sinyal > 12 detik)');
+          draw();
+        }
+      }, 3000);
+    });
+  </script>
+</body>
+</html>
